@@ -372,7 +372,13 @@
 
   <script>
     const STORAGE_KEY = 'yutai_gift_items_v1';
-    let items = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let items = [];
+    try {
+      items = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      if (!Array.isArray(items)) items = [];
+    } catch {
+      items = [];
+    }
     let statusFilter = 'active';
     let categoryFilter = 'all';
 
@@ -403,11 +409,10 @@
 
     function escapeIcs(str) {
       return String(str || '')
-        .replace(/\/g, '\\')
-        .replace(/;/g, '\;')
-        .replace(/,/g, '\,')
-        .replace(/?
-/g, '\n');
+        .replace(/\\/g, '\\\\')
+        .replace(/;/g, '\\;')
+        .replace(/,/g, '\\,')
+        .replace(/\r?\n/g, '\\n');
     }
 
     function formatUtcNow() {
@@ -448,8 +453,7 @@
         'TRIGGER:PT0S',
         'END:VALARM',
         'END:VEVENT'
-      ].join('
-');
+      ].join('\r\n');
     }
 
     function downloadIcs(targetItems, filename) {
@@ -465,15 +469,16 @@
         'METHOD:PUBLISH',
         ...targetItems.map(buildIcsEvent),
         'END:VCALENDAR'
-      ].join('
-');
+      ].join('\r\n');
 
       const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = filename;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
@@ -662,7 +667,9 @@
       const a = document.createElement('a');
       a.href = url;
       a.download = `yutai_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
       URL.revokeObjectURL(url);
     });
 
