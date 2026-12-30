@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="優待管理">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <title>優待・ギフト券 期限管理</title>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --accent: #0284c7;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --ok: #059669;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: calc(88px + env(safe-area-inset-bottom));
+    }
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      padding: calc(16px + env(safe-area-inset-top)) 16px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
+    }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    h1 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+    .header-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .icon-btn {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 7px 9px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 12px 10px;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); }
+    .stat-value { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
+    .stat-value.warn { color: var(--warn); }
+    .controls {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .search-input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      background: #f8fafc;
+    }
+    .filter-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .chip {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .list { display: flex; flex-direction: column; gap: 10px; }
+    .item-card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--ok);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .item-card.soon { border-left-color: var(--warn); }
+    .item-card.expired { border-left-color: var(--danger); }
+    .item-card.used { border-left-color: #94a3b8; opacity: 0.72; }
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .item-title { font-size: 1rem; font-weight: 700; margin: 0; }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge.ok { background: #d1fae5; color: #065f46; }
+    .badge.soon { background: #fef3c7; color: #92400e; }
+    .badge.expired { background: #fee2e2; color: #991b1b; }
+    .badge.used { background: #e2e8f0; color: #475569; }
+    .item-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      margin-top: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .item-memo {
+      margin-top: 8px;
+      font-size: 0.84rem;
+      color: #334155;
+      background: #f8fafc;
+      padding: 8px 10px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+    }
+    .item-actions {
+      display: flex;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn.notify { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+    .btn.danger { color: var(--danger); border-color: #fecaca; }
+    .fab {
+      position: fixed;
+      right: 18px;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      font-size: 1.8rem;
+      line-height: 1;
+      box-shadow: 0 6px 18px rgba(15, 118, 110, 0.35);
+      cursor: pointer;
+      z-index: 30;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 36px 16px;
+      background: var(--card);
+      border-radius: 14px;
+      border: 1px dashed var(--border);
+    }
+    dialog {
+      width: min(94vw, 480px);
+      border: none;
+      border-radius: 16px;
+      padding: 0;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+    }
+    dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+    .modal-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-head h2 { margin: 0; font-size: 1.05rem; }
+    .modal-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 75vh;
+      overflow-y: auto;
+    }
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-foot {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-row">
+      <h1>優待・ギフト券管理</h1>
+      <div class="header-actions">
+        <button class="icon-btn" id="bulkCalBtn">一括通知</button>
+        <button class="icon-btn" id="exportBtn">保存</button>
+        <button class="icon-btn" id="importBtn">復元</button>
+        <input type="file" id="importFile" accept=".json" hidden>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="summary">
+      <div class="stat-card">
+        <div class="stat-label">未使用</div>
+        <div class="stat-value" id="statActive">0件</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">30日以内</div>
+        <div class="stat-value warn" id="statSoon">0件</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">未使用合計</div>
+        <div class="stat-value" id="statTotal">0円</div>
+      </div>
+    </section>
+
+    <section class="controls">
+      <input type="search" id="searchInput" class="search-input" placeholder="銘柄名・ギフト券名・メモで検索">
+      <div class="filter-row" id="statusFilters">
+        <button class="chip active" data-status="active">未使用・一部使用</button>
+        <button class="chip" data-status="all">すべて</button>
+        <button class="chip" data-status="used">使用済</button>
+      </div>
+      <div class="filter-row" id="categoryFilters">
+        <button class="chip active" data-cat="all">全種別</button>
+        <button class="chip" data-cat="株主優待">株主優待</button>
+        <button class="chip" data-cat="ギフト券">ギフト券</button>
+        <button class="chip" data-cat="クーポン">クーポン</button>
+        <button class="chip" data-cat="その他">その他</button>
+      </div>
+    </section>
+
+    <section class="list" id="itemList"></section>
+  </main>
+
+  <button class="fab" id="addBtn" aria-label="新規追加">＋</button>
+
+  <dialog id="itemDialog">
+    <form id="itemForm">
+      <div class="modal-head">
+        <h2 id="dialogTitle">優待・ギフト券を追加</h2>
+        <button type="button" class="btn" id="closeDialogBtn">閉じる</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="itemId">
+        <div class="field">
+          <label for="name">名称（必須）</label>
+          <input type="text" id="name" required placeholder="例：すかいらーく株主優待カード">
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="category">種別</label>
+            <select id="category">
+              <option value="株主優待">株主優待</option>
+              <option value="ギフト券">ギフト券</option>
+              <option value="クーポン">クーポン</option>
+              <option value="その他">その他</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="status">ステータス</label>
+            <select id="status">
+              <option value="未使用">未使用</option>
+              <option value="一部使用">一部使用</option>
+              <option value="使用済">使用済</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="expiry">有効期限（必須）</label>
+            <input type="date" id="expiry" required>
+          </div>
+          <div class="field">
+            <label for="amount">額面・残高（円）</label>
+            <input type="number" id="amount" min="0" step="1" placeholder="例：2000">
+          </div>
+        </div>
+        <div class="field">
+          <label for="quantity">枚数・内容</label>
+          <input type="text" id="quantity" placeholder="例：500円×4枚 / 1枚">
+        </div>
+        <div class="field">
+          <label for="memo">メモ（利用条件・保管場所など）</label>
+          <textarea id="memo" rows="3" placeholder="例：財布のポケット、平日限定など"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn danger" id="deleteBtn" hidden>削除</button>
+        <button type="submit" class="btn primary">保存する</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const STORAGE_KEY = 'yutai_gift_items_v1';
+    let items = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let statusFilter = 'active';
+    let categoryFilter = 'all';
+
+    const itemList = document.getElementById('itemList');
+    const searchInput = document.getElementById('searchInput');
+    const dialog = document.getElementById('itemDialog');
+    const form = document.getElementById('itemForm');
+    const deleteBtn = document.getElementById('deleteBtn');
+
+    function saveItems() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+
+    function daysUntil(dateStr) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(dateStr + 'T00:00:00');
+      return Math.round((target - today) / 86400000);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeIcs(str) {
+      return String(str || '')
+        .replace(/\/g, '\\')
+        .replace(/;/g, '\;')
+        .replace(/,/g, '\,')
+        .replace(/?
+/g, '\n');
+    }
+
+    function formatUtcNow() {
+      return new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    }
+
+    function buildIcsEvent(item) {
+      const dateCompact = item.expiry.replace(/-/g, '');
+      const amountText = item.amount ? `${Number(item.amount).toLocaleString()}円` : '未設定';
+      const descParts = [
+        `種別: ${item.category}`,
+        `額面・残高: ${amountText}`,
+        item.quantity ? `枚数・内容: ${item.quantity}` : '',
+        item.memo ? `メモ: ${item.memo}` : ''
+      ].filter(Boolean).join('\n');
+
+      return [
+        'BEGIN:VEVENT',
+        `UID:yutai-${item.id}@yutai-pwa.local`,
+        `DTSTAMP:${formatUtcNow()}`,
+        `DTSTART:${dateCompact}T090000`,
+        `DTEND:${dateCompact}T093000`,
+        `SUMMARY:${escapeIcs('【期限】' + item.name)}`,
+        `DESCRIPTION:${escapeIcs(descParts)}`,
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${escapeIcs(item.name + ' の有効期限まであと30日です')}`,
+        'TRIGGER:-P30D',
+        'END:VALARM',
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${escapeIcs(item.name + ' の有効期限まであと7日です')}`,
+        'TRIGGER:-P7D',
+        'END:VALARM',
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${escapeIcs(item.name + ' の有効期限は本日です')}`,
+        'TRIGGER:PT0S',
+        'END:VALARM',
+        'END:VEVENT'
+      ].join('
+');
+    }
+
+    function downloadIcs(targetItems, filename) {
+      if (!targetItems.length) {
+        alert('通知登録する未使用データがありません。');
+        return;
+      }
+      const icsContent = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//YutaiGiftPWA//JP',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH',
+        ...targetItems.map(buildIcsEvent),
+        'END:VCALENDAR'
+      ].join('
+');
+
+      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function render() {
+      const activeItems = items.filter((i) => i.status !== '使用済');
+      const soonCount = activeItems.filter((i) => daysUntil(i.expiry) <= 30).length;
+      const totalAmount = activeItems.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+
+      document.getElementById('statActive').textContent = `${activeItems.length}件`;
+      document.getElementById('statSoon').textContent = `${soonCount}件`;
+      document.getElementById('statTotal').textContent = `${totalAmount.toLocaleString()}円`;
+
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = items
+        .filter((item) => {
+          if (statusFilter === 'active' && item.status === '使用済') return false;
+          if (statusFilter === 'used' && item.status !== '使用済') return false;
+          if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
+          if (q) {
+            const hay = `${item.name} ${item.category} ${item.quantity} ${item.memo}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          if ((a.status === '使用済') !== (b.status === '使用済')) {
+            return a.status === '使用済' ? 1 : -1;
+          }
+          return a.expiry.localeCompare(b.expiry);
+        });
+
+      if (filtered.length === 0) {
+        itemList.innerHTML = '<div class="empty">該当する優待・ギフト券はありません。<br>右下の「＋」から登録してください。</div>';
+        return;
+      }
+
+      itemList.innerHTML = filtered.map((item) => {
+        const days = daysUntil(item.expiry);
+        let stateClass = 'ok';
+        let badgeText = `あと${days}日`;
+        if (item.status === '使用済') {
+          stateClass = 'used';
+          badgeText = '使用済';
+        } else if (days < 0) {
+          stateClass = 'expired';
+          badgeText = `期限切れ(${Math.abs(days)}日超過)`;
+        } else if (days === 0) {
+          stateClass = 'expired';
+          badgeText = '本日期限';
+        } else if (days <= 30) {
+          stateClass = 'soon';
+          badgeText = `あと${days}日`;
+        }
+
+        const amountText = item.amount ? `${Number(item.amount).toLocaleString()}円` : '額面未設定';
+        const qtyText = item.quantity ? ` / ${escapeHtml(item.quantity)}` : '';
+        const memoHtml = item.memo ? `<div class="item-memo">${escapeHtml(item.memo)}</div>` : '';
+        const notifyBtn = item.status !== '使用済'
+          ? `<button class="btn notify" data-action="notify" data-id="${item.id}">通知登録</button>`
+          : '';
+        const quickDone = item.status !== '使用済'
+          ? `<button class="btn primary" data-action="done" data-id="${item.id}">使用済にする</button>`
+          : `<button class="btn" data-action="undo" data-id="${item.id}">未使用に戻す</button>`;
+
+        return `
+          <article class="item-card ${stateClass}">
+            <div class="item-top">
+              <h3 class="item-title">${escapeHtml(item.name)}</h3>
+              <span class="badge ${stateClass}">${badgeText}</span>
+            </div>
+            <div class="item-meta">
+              <span>種別: ${escapeHtml(item.category)}</span>
+              <span>期限: ${escapeHtml(item.expiry)}</span>
+              <span>${amountText}${qtyText}</span>
+            </div>
+            ${memoHtml}
+            <div class="item-actions">
+              ${notifyBtn}
+              ${quickDone}
+              <button class="btn" data-action="edit" data-id="${item.id}">編集</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openDialog(item = null) {
+      form.reset();
+      document.getElementById('itemId').value = item ? item.id : '';
+      document.getElementById('dialogTitle').textContent = item ? '優待・ギフト券を編集' : '優待・ギフト券を追加';
+      deleteBtn.hidden = !item;
+      if (item) {
+        document.getElementById('name').value = item.name;
+        document.getElementById('category').value = item.category;
+        document.getElementById('status').value = item.status;
+        document.getElementById('expiry').value = item.expiry;
+        document.getElementById('amount').value = item.amount || '';
+        document.getElementById('quantity').value = item.quantity || '';
+        document.getElementById('memo').value = item.memo || '';
+      } else {
+        const d = new Date();
+        d.setMonth(d.getMonth() + 3);
+        document.getElementById('expiry').value = d.toISOString().slice(0, 10);
+      }
+      dialog.showModal();
+    }
+
+    document.getElementById('addBtn').addEventListener('click', () => openDialog());
+    document.getElementById('closeDialogBtn').addEventListener('click', () => dialog.close());
+    searchInput.addEventListener('input', render);
+
+    document.getElementById('bulkCalBtn').addEventListener('click', () => {
+      const activeItems = items.filter((i) => i.status !== '使用済');
+      downloadIcs(activeItems, `yutai_alerts_${new Date().toISOString().slice(0, 10)}.ics`);
+    });
+
+    document.getElementById('statusFilters').addEventListener('click', (e) => {
+      if (!e.target.matches('.chip')) return;
+      statusFilter = e.target.dataset.status;
+      document.querySelectorAll('#statusFilters .chip').forEach((c) => c.classList.toggle('active', c === e.target));
+      render();
+    });
+
+    document.getElementById('categoryFilters').addEventListener('click', (e) => {
+      if (!e.target.matches('.chip')) return;
+      categoryFilter = e.target.dataset.cat;
+      document.querySelectorAll('#categoryFilters .chip').forEach((c) => c.classList.toggle('active', c === e.target));
+      render();
+    });
+
+    itemList.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const item = items.find((i) => i.id === btn.dataset.id);
+      if (!item) return;
+      if (btn.dataset.action === 'edit') {
+        openDialog(item);
+      } else if (btn.dataset.action === 'notify') {
+        downloadIcs([item], `yutai_${item.expiry}_${item.id}.ics`);
+      } else if (btn.dataset.action === 'done') {
+        item.status = '使用済';
+        saveItems();
+        render();
+      } else if (btn.dataset.action === 'undo') {
+        item.status = '未使用';
+        saveItems();
+        render();
+      }
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('itemId').value;
+      const record = {
+        id: id || String(Date.now()),
+        name: document.getElementById('name').value.trim(),
+        category: document.getElementById('category').value,
+        status: document.getElementById('status').value,
+        expiry: document.getElementById('expiry').value,
+        amount: document.getElementById('amount').value ? Number(document.getElementById('amount').value) : 0,
+        quantity: document.getElementById('quantity').value.trim(),
+        memo: document.getElementById('memo').value.trim()
+      };
+      if (id) {
+        items = items.map((i) => (i.id === id ? record : i));
+      } else {
+        items.push(record);
+      }
+      saveItems();
+      dialog.close();
+      render();
+    });
+
+    deleteBtn.addEventListener('click', () => {
+      const id = document.getElementById('itemId').value;
+      if (!id || !confirm('この項目を削除しますか？')) return;
+      items = items.filter((i) => i.id !== id);
+      saveItems();
+      dialog.close();
+      render();
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `yutai_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const importFile = document.getElementById('importFile');
+    document.getElementById('importBtn').addEventListener('click', () => importFile.click());
+    importFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed)) throw new Error('invalid');
+          items = parsed;
+          saveItems();
+          render();
+          alert(`${items.length}件のデータを復元しました。`);
+        } catch {
+          alert('JSONファイルの読み込みに失敗しました。');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
